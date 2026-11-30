@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://poker.iamthecasino.com/sitemap.xml

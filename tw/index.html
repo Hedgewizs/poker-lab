@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>撲克實驗室 — 含抽水的現金桌監測、範圍與資金管理</title>
+<meta name="description" content="免安裝、純本機的撲克儀表板：先選牌局與抽水，算出實際每小時期望值與損益兩平 bb/100，再看原創 13×13 範圍矩陣，最後檢查資金。教育用途，不涉及真錢投注。">
+<link rel="canonical" href="https://poker.iamthecasino.com/tw/">
+<link rel="alternate" hreflang="en" href="https://poker.iamthecasino.com/">
+<link rel="alternate" hreflang="zh-Hant" href="https://poker.iamthecasino.com/tw/">
+<link rel="alternate" hreflang="x-default" href="https://poker.iamthecasino.com/">
+
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://poker.iamthecasino.com/tw/">
+<meta property="og:title" content="撲克實驗室 — 含抽水的現金桌監測">
+<meta property="og:description" content="選牌局與抽水、算出實際每小時期望值、探索原創 13×13 範圍矩陣，再檢查固定注額的資金風險。本機計算、免帳號、不涉及真錢投注。">
+<meta property="og:image" content="https://poker.iamthecasino.com/assets/logo.webp">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="撲克實驗室 — 含抽水的現金桌監測">
+<meta name="twitter:description" content="扣抽水後的實際每小時期望值、原創 13×13 範圍矩陣、布朗運動資金模型。僅供教育。">
+<meta name="twitter:image" content="https://poker.iamthecasino.com/assets/logo.webp">
+<meta name="theme-color" content="#0b0e14">
+
+<link rel="manifest" href="../manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="../assets/icon-192.png">
+<link rel="apple-touch-icon" href="../assets/icon-192.png">
+<link rel="preload" href="../assets/styles.css" as="style">
+<link rel="stylesheet" href="../assets/styles.css">
+<script src="../assets/pwa.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "撲克實驗室",
+  "url": "https://poker.iamthecasino.com/tw/",
+  "description": "含抽水的現金桌監測、原創 13×13 翻前範圍矩陣，以及固定注額資金模型。僅供教育。",
+  "applicationCategory": "EducationalApplication",
+  "operatingSystem": "Web Browser",
+  "inLanguage": "zh-Hant-TW",
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">跳至實驗室</a>
+
+<header class="site-header">
+  <div class="wrap header-row">
+    <a class="brand" href="./" aria-label="撲克實驗室首頁">
+      <img src="../assets/logo.webp" alt="" width="40" height="40">
+      <span>撲克實驗室</span>
+    </a>
+    <nav class="nav" aria-label="主要導覽">
+      <a href="#table" aria-current="location">監測</a>
+      <a href="#ranges">範圍</a>
+      <a href="#bankroll">資金</a>
+      <a href="#methodology">方法</a>
+      <span class="nav-sep" aria-hidden="true"></span>
+      <a href="https://iamthecasino.com/directory/">目錄</a>
+      <a href="https://cruise.iamthecasino.com/">郵輪</a>
+      <a href="https://iamthecasino.com/">網站群</a>
+      <a class="nav-letter" href="https://iamthecasinocombethehouse.substack.com/subscribe" target="_blank" rel="noopener">電子報</a>
+    </nav>
+    <div class="lang" role="group" aria-label="語言">
+      <a href="../" hreflang="en" lang="en">EN</a>
+      <a href="./" hreflang="zh-Hant" lang="zh-Hant-TW" aria-current="true">繁體中文</a>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+  <section class="hero" aria-labelledby="page-title">
+    <div class="hero-copy">
+      <p class="eyebrow">本機計算 · 先算抽水</p>
+      <h1 id="page-title">撲克實驗室</h1>
+      <p class="hero-lede">先選牌局、把抽水算清楚，再看範圍與資金。所有數字都在瀏覽器內計算——免註冊、不上傳、不涉及真錢投注。</p>
+      <ul class="hero-chips" aria-label="這個頁面是什麼">
+        <li>抽水前勝率 ≠ 實際到手</li>
+        <li>原創範圍，非抄襲 GTO 圖表</li>
+        <li>固定注額風險模型</li>
+      </ul>
+    </div>
+    <p id="app-status" class="app-status" role="status" aria-live="polite">正在載入本機模型…</p>
+  </section>
+
+  <!-- ============================ 1. 監測 ============================ -->
+  <section id="table" class="panel monitor" aria-labelledby="table-title" data-invalid="false">
+    <div class="section-head">
+      <div>
+        <p class="kicker">01 · 監測</p>
+        <h2 id="table-title">現金桌監測</h2>
+        <p class="section-sub">先從牌局與抽水開始。這裡輸入的勝率是抽水與固定抽取<strong>之前</strong>的數字；監測器會扣掉底池實際被抽走的部分。</p>
+      </div>
+      <div class="stakes" role="group" aria-label="示意用無限注注額預設">
+        <button type="button" data-stakes="1/2" data-bb="2" data-drop="1" data-cap="5" data-rake="10" aria-pressed="false">$1/$2</button>
+        <button type="button" data-stakes="1/3" data-bb="3" data-drop="1" data-cap="5" data-rake="10" aria-pressed="false">$1/$3</button>
+        <button type="button" data-stakes="2/5" data-bb="5" data-drop="2" data-cap="10" data-rake="10" aria-pressed="false">$2/$5</button>
+      </div>
+    </div>
+    <p class="preset-note">預設的 $1/$2、$1/$3、$2/$5 只是示意用的固定無限注例子，不是任何牌室的報價。請換成你所在地的抽水、上限與固定抽取。</p>
+
+    <div class="monitor-grid">
+      <form id="table-form" class="inputs" aria-label="牌桌與抽水輸入" novalidate>
+        <fieldset>
+          <legend>牌局</legend>
+          <div class="fields fields-3">
+            <div class="field">
+              <label for="bb">大盲（美元）</label>
+              <input id="bb" name="bb" type="number" inputmode="decimal" min="0.5" step="0.5" value="2">
+            </div>
+            <div class="field">
+              <label for="handsPerHour">每小時手數</label>
+              <input id="handsPerHour" name="handsPerHour" type="number" inputmode="numeric" min="1" step="1" value="30">
+            </div>
+            <div class="field">
+              <label for="grossBBHr">抽水前勝率（bb/小時）</label>
+              <input id="grossBBHr" name="grossBBHr" type="number" inputmode="decimal" step="0.1" value="8" aria-describedby="gross-hint">
+            </div>
+          </div>
+          <p class="hint" id="gross-hint">填寫扣除抽水與固定抽取之前的勝率。如果紀錄的勝率已扣費，請不要直接填入。</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>實際抽水</legend>
+          <div class="fields fields-3">
+            <div class="field">
+              <label for="rakePct">抽水（%）</label>
+              <input id="rakePct" name="rakePct" type="number" inputmode="decimal" min="0" step="0.1" value="10">
+            </div>
+            <div class="field">
+              <label for="cap">抽水上限（美元）</label>
+              <input id="cap" name="cap" type="number" inputmode="decimal" min="0" step="0.5" value="5">
+            </div>
+            <div class="field">
+              <label for="drop">固定抽取（美元）</label>
+              <input id="drop" name="drop" type="number" inputmode="decimal" min="0" step="0.5" value="1">
+            </div>
+          </div>
+          <div class="fields fields-2">
+            <div class="field">
+              <label for="avgPot">平均可抽底池（美元）</label>
+              <input id="avgPot" name="avgPot" type="number" inputmode="decimal" min="0.5" step="0.5" value="18">
+            </div>
+            <div class="field">
+              <label for="potsWonPct">贏得底池比例（占所有發牌手數 %）</label>
+              <input id="potsWonPct" name="potsWonPct" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="12">
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>風格脈絡（不是期望值加分）</legend>
+          <div class="fields fields-2">
+            <div class="field">
+              <label for="vpip">VPIP（%）</label>
+              <input id="vpip" name="vpip" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="26">
+            </div>
+            <div class="field">
+              <label for="pfr">PFR（%）</label>
+              <input id="pfr" name="pfr" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="18">
+            </div>
+          </div>
+          <p class="hint">VPIP 與 PFR 只提供分數的背景脈絡，本身不會增加期望值。</p>
+        </fieldset>
+      </form>
+
+      <div class="readout">
+        <div class="stat-grid" aria-label="牌桌結果">
+          <div class="stat stat-hero">
+            <span class="stat-label">實際每小時期望值</span>
+            <output id="out-hourlyEV" for="bb handsPerHour rakePct cap drop avgPot potsWonPct grossBBHr">—</output>
+            <span class="stat-unit">每小時，已扣抽水</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">淨勝率</span>
+            <output id="out-netBBHr">—</output>
+            <span class="stat-unit">扣費後 bb/小時</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">損益兩平抽水前勝率</span>
+            <output id="out-breakEvenBB100">—</output>
+            <span class="stat-unit">所需 bb/100</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">抽水成本</span>
+            <output id="out-feeHr">—</output>
+            <span class="stat-unit">每小時美元</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">牌局分數</span>
+            <output id="out-score">—</output>
+            <span class="stat-unit">滿分 100，依淨勝率</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">結論</span>
+            <output id="out-play">—</output>
+            <span class="stat-unit">在上述假設下</span>
+          </div>
+        </div>
+        <div id="table-status" class="status-line" role="status" aria-live="polite">調整任一輸入，即在本機重新計算。</div>
+        <details class="mini-note">
+          <summary>監測器不主張什麼</summary>
+          <p>正的每小時期望值只是在你輸入的假設下算出的算術結果，不是保證。實際牌局有波動；底池越大通常抽得越多，上限也只是限制單一底池。</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <aside class="ad-slot" data-ad-hook="poker-lab" aria-hidden="true" hidden></aside>
+
+  <!-- ============================ 2. 範圍 ============================ -->
+  <section id="ranges" class="panel" aria-labelledby="ranges-title" data-action="open">
+    <div class="section-head">
+      <div>
+        <p class="kicker">02 · 圖表</p>
+        <h2 id="ranges-title">13×13 範圍矩陣</h2>
+        <p class="section-sub">原創、簡化的翻前範圍分組——不是抄來的 GTO 解答，也不是牌室資料。對子沿對角線，同花在上方，非同花在下方。</p>
+      </div>
+    </div>
+
+    <div class="range-controls">
+      <div class="field">
+        <label for="position">Hero 位置</label>
+        <select id="position" name="position"></select>
+      </div>
+      <div class="field">
+        <label for="depth">有效籌碼深度</label>
+        <select id="depth" name="depth">
+          <option value="100">100 bb</option>
+          <option value="200">200 bb</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="opponent">對手</label>
+        <select id="opponent" name="opponent"></select>
+        <span class="hint" id="opponent-hint">再加注時選較早開池的對手；面對 3-bet 時選在你開池後再加注的對手。</span>
+      </div>
+      <div class="field field-actions">
+        <span class="label-text" id="action-label">動作</span>
+        <div id="matrix" class="segmented" role="group" aria-labelledby="action-label">
+          <button type="button" data-action="open" aria-pressed="true">開池加注</button>
+          <button type="button" data-action="three" aria-pressed="false">三次加注</button>
+          <button type="button" data-action="call" aria-pressed="false">面對 3-bet 跟注</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="range-summary">
+      <p id="range-context">—</p>
+      <p id="range-count" role="status" aria-live="polite">—</p>
+    </div>
+
+    <div class="matrix-layout">
+      <div class="matrix-scroll" tabindex="0" role="region" aria-label="13 乘 13 手牌矩陣，小螢幕可橫向捲動">
+        <div id="grid" class="matrix" role="grid" aria-label="翻前手牌矩陣" aria-rowcount="13" aria-colcount="13"></div>
+      </div>
+
+      <aside class="hand-panel" aria-labelledby="hand-title">
+        <h3 id="hand-title">AA</h3>
+        <p id="hand-type" class="hand-type">—</p>
+        <p id="hand-detail" class="hand-detail" aria-live="polite">—</p>
+        <ul id="hand-actions" class="action-list" aria-label="這手牌屬於哪些範圍"></ul>
+        <div class="legend" aria-label="圖例">
+          <span><i class="swatch primary" aria-hidden="true"></i> 主要動作</span>
+          <span><i class="swatch alt" aria-hidden="true"></i> 也屬於替代範圍</span>
+          <span><i class="swatch off" aria-hidden="true"></i> 不在範圍內</span>
+        </div>
+        <details id="range-list-wrap" class="range-list">
+          <summary>此範圍的文字清單</summary>
+          <p id="range-list">—</p>
+        </details>
+        <p class="hint">用方向鍵在矩陣中移動，Enter 開啟該手牌。手機上可點格子或改用文字清單——不依賴很小的點擊目標。</p>
+      </aside>
+    </div>
+
+    <p class="method-link">這些分組怎麼建立：<a href="#methodology">方法說明</a>。</p>
+  </section>
+
+  <!-- ============================ 3. 資金 ============================ -->
+  <section id="bankroll" class="panel" aria-labelledby="bankroll-title">
+    <div class="section-head">
+      <div>
+        <p class="kicker">03 · 資金</p>
+        <h2 id="bankroll-title">固定注額資金檢查</h2>
+        <p class="section-sub">以監測器的淨勝率，評估固定注額的長期風險。本局期望值與標準差取你輸入的期間；縮放 Kelly 是比例注額模型，不是要你在這個固定牌局裡冒這個數字。</p>
+      </div>
+    </div>
+
+    <dl class="linked-strip" aria-label="從牌桌監測連結的數值">
+      <div><dt>大盲</dt><dd id="link-bb">—</dd></div>
+      <div><dt>淨勝率</dt><dd id="link-netBBHr">—</dd></div>
+      <div><dt>每小時手數</dt><dd id="link-handsPerHour">—</dd></div>
+    </dl>
+
+    <div class="bankroll-grid">
+      <form id="bankroll-form" class="inputs" aria-label="資金輸入" novalidate>
+        <fieldset>
+          <legend>注額與資金</legend>
+          <div class="fields fields-2">
+            <div class="field">
+              <label for="buyInBB">買入（bb）</label>
+              <input id="buyInBB" name="buyInBB" type="number" inputmode="numeric" min="1" step="1" value="100">
+            </div>
+            <div class="field">
+              <label for="bankrollUSD">資金（美元）</label>
+              <input id="bankrollUSD" name="bankrollUSD" type="number" inputmode="decimal" min="0" step="10" value="2000">
+            </div>
+            <div class="field">
+              <label for="hours">本局期間（小時）</label>
+              <input id="hours" name="hours" type="number" inputmode="decimal" min="0" step="0.5" value="4">
+            </div>
+            <div class="field">
+              <label for="sdBB100">勝率標準差（bb/100）</label>
+              <input id="sdBB100" name="sdBB100" type="number" inputmode="decimal" min="0.1" step="1" value="90">
+            </div>
+            <div class="field">
+              <label for="targetPct">目標破產風險（%）</label>
+              <input id="targetPct" name="targetPct" type="number" inputmode="decimal" min="0.1" max="99.9" step="0.1" value="5">
+            </div>
+            <div class="field">
+              <label for="kellyScale">Kelly 縮放（0–1）</label>
+              <input id="kellyScale" name="kellyScale" type="number" inputmode="decimal" min="0" max="1" step="0.05" value="0.5">
+            </div>
+          </div>
+          <p class="hint">Kelly 縮放是全 Kelly 的小數比例。模型維持與資金成比例，不是固定牌桌的下注尺寸。</p>
+        </fieldset>
+      </form>
+
+      <div class="readout">
+        <div class="stat-grid" aria-label="資金結果">
+          <div class="stat stat-hero">
+            <span class="stat-label">破產風險</span>
+            <output id="out-risk">—</output>
+            <span class="stat-unit">長期、固定注額</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">所需買入</span>
+            <output id="out-requiredBuyins">—</output>
+            <span class="stat-unit">達到目標風險</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">本局期望值</span>
+            <output id="out-sessionEV">—</output>
+            <span class="stat-unit">你的期間</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">本局標準差</span>
+            <output id="out-sessionSD">—</output>
+            <span class="stat-unit">一個標準差</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Kelly 比例</span>
+            <output id="out-kellyFraction">—</output>
+            <span class="stat-unit">占資金比例，已縮放</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Kelly 買入</span>
+            <output id="out-kellyBuyIn">—</output>
+            <span class="stat-unit">比例模型</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Kelly 買入數</span>
+            <output id="out-kellyBuyins">—</output>
+            <span class="stat-unit">1 ÷ Kelly 比例</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">可用買入</span>
+            <output id="out-availableBuyins">—</output>
+            <span class="stat-unit">資金 ÷ 買入</span>
+          </div>
+        </div>
+        <div id="bankroll-status" class="status-line" role="status" aria-live="polite">先設定牌局；淨勝率會連結過來。</div>
+        <p class="background-note">Kelly 背景：<a href="https://www.edwardothorp.com/wp-content/uploads/2016/11/TheKellyCriterionAndTheStockMarket.pdf" target="_blank" rel="noopener">Thorp〈The Kelly Criterion and the Stock Market〉作者提供的 PDF</a>。這是準則本身的背景，不是對本實驗室假設的背書。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ 方法 ============================ -->
+  <section id="methodology" class="panel methodology" aria-labelledby="method-title">
+    <div class="section-head">
+      <div>
+        <p class="kicker">方法</p>
+        <h2 id="method-title">方法與限制</h2>
+        <p class="section-sub">短到可以稽核。以下公式都在本機執行；沒有隱藏修正，也沒有牌室資料。</p>
+      </div>
+    </div>
+    <nav class="jump-links" aria-label="方法段落">
+      <a href="#table">牌桌模型</a>
+      <a href="#ranges">範圍模型</a>
+      <a href="#bankroll">資金模型</a>
+    </nav>
+
+    <div class="method-grid">
+      <article>
+        <h3>抽水與損益兩平</h3>
+        <p>每個贏得底池的費用 = <code>min(上限, 平均底池 × 抽水% / 100) + 固定抽取</code>。這筆費用在 <code>potsWonPct</code> 比例的<strong>所有發牌手數</strong>上收取。每小時費用 = 每小時手數 × 該比例 × 每底池費用。</p>
+        <p><code>netBBHr = grossBBHr − feeHr / bb</code>。損益兩平是讓淨值為零的<strong>抽水前 bb/100 門檻</strong>——數字越高，牌局越難打。桌況分數為 <code>50 + 1.5 × 淨 bb/100</code>，四捨五入後限制在 0 到 100。模型期望值為正才顯示「可打」，否則顯示「換桌」。VPIP 與 PFR 只作背景顯示，不參與期望值或分數計算，本身也不會增加期望值。</p>
+        <p>抽水不是固定稅。它只從你贏的底池收取，所以實際成本取決於你贏的頻率與平均可抽底池大小。上限只限制單一底池，不限制每小時總額。</p>
+      </article>
+      <article>
+        <h3>範圍分組</h3>
+        <p>手牌依 <code>AKQJT98765432</code> 的點數順序產生：對角線是對子，上方同花，下方非同花。圖表是原創、刻意簡化的教學模型——不是解算器輸出、不是抄來的 GTO 圖表，也不是牌室資料。</p>
+        <p>大盲不能「開池」。3-bet 需要較早開池的對手；面對 3-bet 的跟注範圍，以你先開池、對手再加注為前提。格上標「4」代表基準打法是 4-bet，不是棄牌。深度會改變基準範圍；模型不處理跛入、第三盲注、多人跟注或各牌室特有的下注尺度。格子以實色顯示所選動作，出現在其他開局情境的手牌則以角標標示，文字清單則不依賴顏色或小目標重述範圍。</p>
+      </article>
+      <article>
+        <h3>資金與 Kelly</h3>
+        <p>風險是固定注額的長期布朗運動近似，使用監測器的淨勝率與你輸入的標準差，不是本局模擬。本局期望值與小時數成線性；本局標準差隨手數平方根成長。所需買入是解出達到目標風險的資金。</p>
+        <p>縮放 Kelly 由優勢 ÷ 變異數算出，再乘上你的縮放值。它假設注額可比例調整。在固定牌局裡它是診斷，不是叫你把那個金額放上桌；顯示的買入是模型的比例尺寸，不是這個固定注額的建議。</p>
+        <p>Kelly 準則的原始脈絡，請見 <a href="https://www.edwardothorp.com/wp-content/uploads/2016/11/TheKellyCriterionAndTheStockMarket.pdf" target="_blank" rel="noopener">Thorp 作者提供的論文</a>。那是準則的背景，不是主張這些假設出自他。</p>
+      </article>
+    </div>
+
+    <div class="limits">
+      <h3>硬性限制</h3>
+      <ul>
+        <li>固定 $1/$2、$1/$3、$2/$5 預設只是示意，不是任何牌室的報價。抽水、上限、固定抽取與規則因地區而異，且會隨時變動。</li>
+        <li>勝率是在抽水與固定抽取之前輸入。模型不估算你的技術、選桌或牌局品質。</li>
+        <li>不涉及真錢投注、帳號、追蹤、分析或第三方腳本。一切都在本機，僅供教育。</li>
+        <li>不抄 GTO 圖表，也不使用牌室資料。範圍是原創教學抽象，簡化之處都寫在這裡。</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p class="footer-disclaimer"><strong>僅供教育。</strong>不涉及真錢投注、不設帳號、不保證獲利。撲克有波動，抽水的牌局在你的注額下可能無法戰勝。請確認你所在地實際的抽水、上限、固定抽取與規則。</p>
+    <nav class="footer-nav" aria-label="頁尾">
+      <a href="#table">監測</a>
+      <a href="#ranges">範圍</a>
+      <a href="#bankroll">資金</a>
+      <a href="#methodology">方法</a>
+      <a href="https://iamthecasino.com/directory/">目錄</a>
+      <a href="https://cruise.iamthecasino.com/">郵輪</a>
+      <a href="https://iamthecasino.com/">網站群</a>
+      <a href="https://iamthecasinocombethehouse.substack.com/subscribe" target="_blank" rel="noopener">訂閱</a>
+      <a href="https://iamthecasino.com/articles/">文章</a>
+      <a href="https://iamthecasino.com/articles/casino/advantage-plays.html">賭場優勢玩法</a>
+      <a href="https://iamthecasino.com/terms.html">使用條款（英文）</a>
+      <a href="https://iamthecasino.com/contact.html">聯絡（英文）</a>
+      <a href="privacy.html">隱私</a>
+    </nav>
+    <p class="footer-meta">© 2026 撲克實驗室 · I Am The Casino 網站群成員。</p>
+    <p id="offline-status" class="offline-status" data-ready="已可離線使用。" hidden></p>
+  </div>
+</footer>
+
+<script type="module" src="../assets/app.mjs"></script>
+</body>
+</html>

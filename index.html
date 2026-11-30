@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Poker Lab — Rake-Aware Cash Game Monitor, Ranges &amp; Bankroll</title>
+<meta name="description" content="A compact, local-only poker dashboard: choose a cash game and rake, see estimated hourly EV and break-even bb/100, explore an original 13×13 range matrix, then size your bankroll. Educational math, no real-money play.">
+<link rel="canonical" href="https://poker.iamthecasino.com/">
+<link rel="alternate" hreflang="en" href="https://poker.iamthecasino.com/">
+<link rel="alternate" hreflang="zh-Hant" href="https://poker.iamthecasino.com/tw/">
+<link rel="alternate" hreflang="x-default" href="https://poker.iamthecasino.com/">
+
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://poker.iamthecasino.com/">
+<meta property="og:title" content="Poker Lab — Rake-Aware Cash Game Monitor">
+<meta property="og:description" content="Pick a game and rake, see estimated hourly EV, explore an original 13×13 range matrix, and size a fixed-stake bankroll. Local math, no accounts, no real-money wagering.">
+<meta property="og:image" content="https://poker.iamthecasino.com/assets/logo.webp">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Poker Lab — Rake-Aware Cash Game Monitor">
+<meta name="twitter:description" content="Estimated hourly EV after rake, an original 13×13 range matrix, and a Brownian bankroll model. Educational only.">
+<meta name="twitter:image" content="https://poker.iamthecasino.com/assets/logo.webp">
+<meta name="theme-color" content="#0b0e14">
+
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="preload" href="assets/styles.css" as="style">
+<link rel="stylesheet" href="assets/styles.css">
+<script src="assets/pwa.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Poker Lab",
+  "url": "https://poker.iamthecasino.com/",
+  "description": "A rake-aware cash-game monitor, an original 13×13 preflop range matrix, and a fixed-stake bankroll model. Educational only.",
+  "applicationCategory": "EducationalApplication",
+  "operatingSystem": "Web Browser",
+  "inLanguage": "en",
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to the lab</a>
+
+<header class="site-header">
+  <div class="wrap header-row">
+    <a class="brand" href="./" aria-label="Poker Lab home">
+      <img src="assets/logo.webp" alt="" width="40" height="40">
+      <span>Poker Lab</span>
+    </a>
+    <nav class="nav" aria-label="Primary">
+      <a href="#table" aria-current="location">Monitor</a>
+      <a href="#ranges">Ranges</a>
+      <a href="#bankroll">Bankroll</a>
+      <a href="#methodology">Method</a>
+      <span class="nav-sep" aria-hidden="true"></span>
+      <a href="https://iamthecasino.com/directory/">Directory</a>
+      <a href="https://cruise.iamthecasino.com/">Cruise</a>
+      <a href="https://iamthecasino.com/">Network</a>
+      <a class="nav-letter" href="https://iamthecasinocombethehouse.substack.com/subscribe" target="_blank" rel="noopener">The Letter</a>
+    </nav>
+    <div class="lang" role="group" aria-label="Language">
+      <a href="./" hreflang="en" lang="en" aria-current="true">EN</a>
+      <a href="tw/" hreflang="zh-Hant" lang="zh-Hant-TW">繁體中文</a>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+  <section class="hero" aria-labelledby="page-title">
+    <div class="hero-copy">
+      <p class="eyebrow">Local math · rake first</p>
+      <h1 id="page-title">Poker Lab</h1>
+      <p class="hero-lede">Pick the game, price the rake, then look at ranges and bankroll. Every number runs in your browser — no account, no upload, no real-money wagering.</p>
+      <ul class="hero-chips" aria-label="What this page is">
+        <li>Pre-rake win rate ≠ take-home</li>
+        <li>Original ranges, not copied GTO charts</li>
+        <li>Fixed-stake risk model</li>
+      </ul>
+    </div>
+    <p id="app-status" class="app-status" role="status" aria-live="polite">Loading the local model…</p>
+  </section>
+
+  <!-- ============================ 1. MONITOR / TABLE ============================ -->
+  <section id="table" class="panel monitor" aria-labelledby="table-title" data-invalid="false">
+    <div class="section-head">
+      <div>
+        <p class="kicker">01 · Monitor</p>
+        <h2 id="table-title">Cash-game monitor</h2>
+        <p class="section-sub">Start with the game and the rake. Win rate is entered <strong>before</strong> rake and drop; the monitor subtracts what the pot actually costs.</p>
+      </div>
+      <div class="stakes" role="group" aria-label="Illustrative no-limit stake presets">
+        <button type="button" data-stakes="1/2" data-bb="2" data-drop="1" data-cap="5" data-rake="10" aria-pressed="false">$1/$2</button>
+        <button type="button" data-stakes="1/3" data-bb="3" data-drop="1" data-cap="5" data-rake="10" aria-pressed="false">$1/$3</button>
+        <button type="button" data-stakes="2/5" data-bb="5" data-drop="2" data-cap="10" data-rake="10" aria-pressed="false">$2/$5</button>
+      </div>
+    </div>
+    <p class="preset-note">Presets are illustrative fixed no-limit examples — not quotes from any room. Replace them with your local rake, cap, and drop.</p>
+
+    <div class="monitor-grid">
+      <form id="table-form" class="inputs" aria-label="Table and rake inputs" novalidate>
+        <fieldset>
+          <legend>Game</legend>
+          <div class="fields fields-3">
+            <div class="field">
+              <label for="bb">Big blind (US$)</label>
+              <input id="bb" name="bb" type="number" inputmode="decimal" min="0.5" step="0.5" value="2">
+            </div>
+            <div class="field">
+              <label for="handsPerHour">Hands per hour</label>
+              <input id="handsPerHour" name="handsPerHour" type="number" inputmode="numeric" min="1" step="1" value="30">
+            </div>
+            <div class="field">
+              <label for="grossBBHr">Gross win rate (bb/hr)</label>
+              <input id="grossBBHr" name="grossBBHr" type="number" inputmode="decimal" step="0.1" value="8" aria-describedby="gross-hint">
+            </div>
+          </div>
+          <p class="hint" id="gross-hint">Before rake and drop. This is the number most win-rate claims quote.</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>Rake actually charged</legend>
+          <div class="fields fields-3">
+            <div class="field">
+              <label for="rakePct">Rake (%)</label>
+              <input id="rakePct" name="rakePct" type="number" inputmode="decimal" min="0" step="0.1" value="10">
+            </div>
+            <div class="field">
+              <label for="cap">Rake cap (US$)</label>
+              <input id="cap" name="cap" type="number" inputmode="decimal" min="0" step="0.5" value="5">
+            </div>
+            <div class="field">
+              <label for="drop">Fixed drop (US$)</label>
+              <input id="drop" name="drop" type="number" inputmode="decimal" min="0" step="0.5" value="1">
+            </div>
+          </div>
+          <div class="fields fields-2">
+            <div class="field">
+              <label for="avgPot">Average fee-eligible pot (US$)</label>
+              <input id="avgPot" name="avgPot" type="number" inputmode="decimal" min="0.5" step="0.5" value="18">
+            </div>
+            <div class="field">
+              <label for="potsWonPct">Pots won (% of dealt hands)</label>
+              <input id="potsWonPct" name="potsWonPct" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="12">
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Style context (not an EV bonus)</legend>
+          <div class="fields fields-2">
+            <div class="field">
+              <label for="vpip">VPIP (%)</label>
+              <input id="vpip" name="vpip" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="26">
+            </div>
+            <div class="field">
+              <label for="pfr">PFR (%)</label>
+              <input id="pfr" name="pfr" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="18">
+            </div>
+          </div>
+          <p class="hint">VPIP and PFR describe playing style; they do not enter the EV or score.</p>
+        </fieldset>
+      </form>
+
+      <div class="readout">
+        <div class="stat-grid" aria-label="Table results">
+          <div class="stat stat-hero">
+            <span class="stat-label">Estimated hourly EV</span>
+            <output id="out-hourlyEV" for="bb handsPerHour rakePct cap drop avgPot potsWonPct grossBBHr">—</output>
+            <span class="stat-unit">per hour, after rake</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Net win rate</span>
+            <output id="out-netBBHr">—</output>
+            <span class="stat-unit">bb/hr after fees</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Break-even gross rate</span>
+            <output id="out-breakEvenBB100">—</output>
+            <span class="stat-unit">bb/100 required</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Rake + drop cost</span>
+            <output id="out-feeHr">—</output>
+            <span class="stat-unit">US$ per hour</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Table score</span>
+            <output id="out-score">—</output>
+            <span class="stat-unit">/ 100, net-rate based</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Verdict</span>
+            <output id="out-play">—</output>
+            <span class="stat-unit">at these assumptions</span>
+          </div>
+        </div>
+        <div id="table-status" class="status-line" role="status" aria-live="polite">Adjust any input to recompute locally.</div>
+        <details class="mini-note">
+          <summary>What the monitor does not claim</summary>
+          <p>A positive hourly EV is an arithmetic result at your inputs, not a promise. Real sessions vary; using one average pot can overstate average percentage rake when only some pots reach the cap. Fees outside the entered schedule, such as timed collection, are not modeled.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <aside class="ad-slot" data-ad-hook="poker-lab" aria-hidden="true" hidden></aside>
+
+  <!-- ============================ 2. RANGES ============================ -->
+  <section id="ranges" class="panel" aria-labelledby="ranges-title" data-action="open">
+    <div class="section-head">
+      <div>
+        <p class="kicker">02 · Chart</p>
+        <h2 id="ranges-title">13×13 range matrix</h2>
+        <p class="section-sub">Original, simplified preflop buckets — not a copied GTO solution and not room data. Pairs run down the diagonal; suited hands sit above it, offsuit below.</p>
+      </div>
+    </div>
+
+    <div class="range-controls">
+      <div class="field">
+        <label for="position">Hero position</label>
+        <select id="position" name="position"></select>
+      </div>
+      <div class="field">
+        <label for="depth">Effective depth</label>
+        <select id="depth" name="depth">
+          <option value="100">100 bb</option>
+          <option value="200">200 bb</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="opponent">Opponent</label>
+        <select id="opponent" name="opponent"></select>
+        <span class="hint" id="opponent-hint">Earlier opener for a 3-bet; later 3-bettor after your open for a call.</span>
+      </div>
+      <div class="field field-actions">
+        <span class="label-text" id="action-label">Action</span>
+        <div id="matrix" class="segmented" role="group" aria-labelledby="action-label">
+          <button type="button" data-action="open" aria-pressed="true">Open-raise</button>
+          <button type="button" data-action="three" aria-pressed="false">3-bet</button>
+          <button type="button" data-action="call" aria-pressed="false">Call vs. 3-bet</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="range-summary">
+      <p id="range-context">—</p>
+      <p id="range-count" role="status" aria-live="polite">—</p>
+    </div>
+
+    <div class="matrix-layout">
+      <div class="matrix-scroll" tabindex="0" role="region" aria-label="13 by 13 hand matrix, scrollable on small screens">
+        <div id="grid" class="matrix" role="grid" aria-label="Preflop hand grid" aria-rowcount="13" aria-colcount="13"></div>
+      </div>
+
+      <aside class="hand-panel" aria-labelledby="hand-title">
+        <h3 id="hand-title">AA</h3>
+        <p id="hand-type" class="hand-type">—</p>
+        <p id="hand-detail" class="hand-detail" aria-live="polite">—</p>
+        <ul id="hand-actions" class="action-list" aria-label="Which ranges contain this hand"></ul>
+        <div class="legend" aria-label="Legend">
+          <span><i class="swatch primary" aria-hidden="true"></i> Primary action</span>
+          <span><i class="swatch alt" aria-hidden="true"></i> Also in an alternative</span>
+          <span><i class="swatch off" aria-hidden="true"></i> Not in range</span>
+        </div>
+        <details id="range-list-wrap" class="range-list">
+          <summary>Text list of this range</summary>
+          <p id="range-list">—</p>
+        </details>
+        <p class="hint">Arrow keys move through the grid; Enter opens the hand. On a phone, tap a cell or use the text list — nothing depends on a tiny target.</p>
+      </aside>
+    </div>
+
+    <p class="method-link">How these buckets are built: <a href="#methodology">methodology</a>.</p>
+  </section>
+
+  <!-- ============================ 3. BANKROLL ============================ -->
+  <section id="bankroll" class="panel" aria-labelledby="bankroll-title">
+    <div class="section-head">
+      <div>
+        <p class="kicker">03 · Bankroll</p>
+        <h2 id="bankroll-title">Fixed-stake bankroll check</h2>
+        <p class="section-sub">Long-run risk for a fixed stake, using the net win rate from the monitor. Session EV and SD are the horizon you enter; scaled Kelly is a proportional-stakes model, not a number to risk in this fixed game.</p>
+      </div>
+    </div>
+
+    <dl class="linked-strip" aria-label="Values linked from the table monitor">
+      <div><dt>Big blind</dt><dd id="link-bb">—</dd></div>
+      <div><dt>Net win rate</dt><dd id="link-netBBHr">—</dd></div>
+      <div><dt>Hands per hour</dt><dd id="link-handsPerHour">—</dd></div>
+    </dl>
+
+    <div class="bankroll-grid">
+      <form id="bankroll-form" class="inputs" aria-label="Bankroll inputs" novalidate>
+        <fieldset>
+          <legend>Stake and bankroll</legend>
+          <div class="fields fields-2">
+            <div class="field">
+              <label for="buyInBB">Buy-in (bb)</label>
+              <input id="buyInBB" name="buyInBB" type="number" inputmode="numeric" min="1" step="1" value="100">
+            </div>
+            <div class="field">
+              <label for="bankrollUSD">Bankroll (US$)</label>
+              <input id="bankrollUSD" name="bankrollUSD" type="number" inputmode="decimal" min="0" step="10" value="2000">
+            </div>
+            <div class="field">
+              <label for="hours">Session horizon (hours)</label>
+              <input id="hours" name="hours" type="number" inputmode="decimal" min="0" step="0.5" value="4">
+            </div>
+            <div class="field">
+              <label for="sdBB100">Win-rate SD (bb/100)</label>
+              <input id="sdBB100" name="sdBB100" type="number" inputmode="decimal" min="0.1" step="1" value="90">
+            </div>
+            <div class="field">
+              <label for="targetPct">Target risk of ruin (%)</label>
+              <input id="targetPct" name="targetPct" type="number" inputmode="decimal" min="0.1" max="99.9" step="0.1" value="5">
+            </div>
+            <div class="field">
+              <label for="kellyScale">Kelly scale (0–1)</label>
+              <input id="kellyScale" name="kellyScale" type="number" inputmode="decimal" min="0" max="1" step="0.05" value="0.5">
+            </div>
+          </div>
+          <p class="hint">Kelly scaling is a decimal fraction of full Kelly. The model stays proportional to bankroll; it is not a fixed-table bet size.</p>
+        </fieldset>
+      </form>
+
+      <div class="readout">
+        <div class="stat-grid" aria-label="Bankroll results">
+          <div class="stat stat-hero">
+            <span class="stat-label">Risk of ruin</span>
+            <output id="out-risk">—</output>
+            <span class="stat-unit">long-run, fixed stake</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Required buy-ins</span>
+            <output id="out-requiredBuyins">—</output>
+            <span class="stat-unit">to hit target risk</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Session EV</span>
+            <output id="out-sessionEV">—</output>
+            <span class="stat-unit">at your horizon, US$</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Session SD</span>
+            <output id="out-sessionSD">—</output>
+            <span class="stat-unit">one standard deviation, US$</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Kelly fraction</span>
+            <output id="out-kellyFraction">—</output>
+            <span class="stat-unit">of bankroll, scaled</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Kelly buy-in</span>
+            <output id="out-kellyBuyIn">—</output>
+            <span class="stat-unit">proportional model</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Kelly buy-ins</span>
+            <output id="out-kellyBuyins">—</output>
+            <span class="stat-unit">1 ÷ Kelly fraction</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Available buy-ins</span>
+            <output id="out-availableBuyins">—</output>
+            <span class="stat-unit">bankroll ÷ buy-in</span>
+          </div>
+        </div>
+        <div id="bankroll-status" class="status-line" role="status" aria-live="polite">Set the table first; net win rate is linked.</div>
+        <p class="background-note">Kelly background: <a href="https://www.edwardothorp.com/wp-content/uploads/2016/11/TheKellyCriterionAndTheStockMarket.pdf" target="_blank" rel="noopener">Thorp, “The Kelly Criterion and the Stock Market” (author-hosted PDF)</a>. This is background for the criterion itself, not a validation of this Lab’s assumptions.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ METHODOLOGY ============================ -->
+  <section id="methodology" class="panel methodology" aria-labelledby="method-title">
+    <div class="section-head">
+      <div>
+        <p class="kicker">Method</p>
+        <h2 id="method-title">Methodology &amp; limits</h2>
+        <p class="section-sub">Short enough to audit. Every formula below is implemented locally; no hidden correction or house data is applied.</p>
+      </div>
+    </div>
+    <nav class="jump-links" aria-label="Methodology sections">
+      <a href="#table">Table model</a>
+      <a href="#ranges">Range model</a>
+      <a href="#bankroll">Bankroll model</a>
+    </nav>
+
+    <div class="method-grid">
+      <article>
+        <h3>Rake and break-even</h3>
+        <p>Fee per won pot = <code>min(cap, avgPot × rake% / 100) + drop</code>. That fee is charged on <code>potsWonPct</code> of <strong>all dealt hands</strong>. Hourly fee is hands per hour × that share × fee per pot.</p>
+        <p><code>netBBHr = grossBBHr − feeHr / bb</code>. Break-even is the <strong>required gross bb/100</strong> that makes net zero — a higher number is a harsher game. The score is <code>50 + 1.5 × net bb/100</code>, rounded and bounded to 0–100. Play requires positive modeled EV; otherwise, the verdict is Table Change. VPIP and PFR are shown as context only; they are not part of the EV or score math and never add EV by themselves.</p>
+        <p>Rake is not a flat tax. It is charged on pots you win, so the effective cost depends on how often you win and how big the average eligible pot is. A cap limits one pot, not the hourly total.</p>
+      </article>
+      <article>
+        <h3>Range buckets</h3>
+        <p>Hands are generated from the rank order <code>AKQJT98765432</code> and read as pairs on the diagonal, suited above, offsuit below. The chart is an original, deliberately simple teaching model — not a solver output, not a copied GTO chart, and not room data.</p>
+        <p>“Open” is unavailable from the big blind. A 3-bet needs an earlier opener; Call vs. 3-bet starts with your open and a later opponent’s re-raise. A “4” marks a baseline 4-bet rather than a fold. Depth changes the baselines; they do not model limpers, straddles, multiple callers, or room-specific bet sizes. Cells show the selected action in solid colour, hands appearing in another starting situation with a corner mark, and the text list repeats the range without relying on colour or tiny taps.</p>
+      </article>
+      <article>
+        <h3>Bankroll and Kelly</h3>
+        <p>Risk is a fixed-stake long-run Brownian approximation from the monitor’s net rate and your SD, not a session simulation. Session EV is linear in hours; session SD grows with the square root of hands. Required buy-ins solve for the bankroll that meets your target risk.</p>
+        <p>Scaled Kelly is computed from edge ÷ variance and then multiplied by your scale. It assumes proportional stakes. In a fixed game it is a diagnostic, not an instruction to put that dollar amount on the table; the buy-in shown is the model’s proportional size, not a recommendation for this fixed stake.</p>
+        <p>For the Kelly criterion in its original setting, see <a href="https://www.edwardothorp.com/wp-content/uploads/2016/11/TheKellyCriterionAndTheStockMarket.pdf" target="_blank" rel="noopener">Thorp’s author-hosted paper</a>. That is background for the criterion, not a claim that these assumptions are his.</p>
+      </article>
+    </div>
+
+    <div class="limits">
+      <h3>Hard limits</h3>
+      <ul>
+        <li>Fixed $1/$2, $1/$3 and $2/$5 presets are illustrative, not quotes from any room. Rake, caps, drops, and rules vary by jurisdiction and change without notice.</li>
+        <li>Win rate is entered before rake and drop. The model does not estimate your skill, table selection, or game quality.</li>
+        <li>No real-money wagering, accounts, tracking, analytics, or third-party scripts. Everything is local and educational.</li>
+        <li>No copied GTO charts and no room data. The ranges are an original teaching abstraction with visible simplifications.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p class="footer-disclaimer"><strong>Educational only.</strong> No real-money wagering, no account, and no guarantee of profit. Poker carries variance and a raked game can be unbeatable at your stake. Check the actual rake, cap, drop, and rules where you play.</p>
+    <nav class="footer-nav" aria-label="Footer">
+      <a href="#table">Monitor</a>
+      <a href="#ranges">Ranges</a>
+      <a href="#bankroll">Bankroll</a>
+      <a href="#methodology">Methodology</a>
+      <a href="https://iamthecasino.com/directory/">Directory</a>
+      <a href="https://cruise.iamthecasino.com/">Cruise</a>
+      <a href="https://iamthecasino.com/">Network</a>
+      <a href="https://iamthecasinocombethehouse.substack.com/subscribe" target="_blank" rel="noopener">Subscribe</a>
+      <a href="https://iamthecasino.com/articles/">Articles</a>
+      <a href="https://iamthecasino.com/articles/casino/advantage-plays.html">Casino Advantage Plays</a>
+      <a href="https://iamthecasino.com/terms.html">Terms</a>
+      <a href="https://iamthecasino.com/contact.html">Contact</a>
+      <a href="privacy.html">Privacy</a>
+    </nav>
+    <p class="footer-meta">© 2026 Poker Lab · Part of I Am The Casino.</p>
+    <p id="offline-status" class="offline-status" data-ready="Ready to use offline." hidden></p>
+  </div>
+</footer>
+
+<script type="module" src="assets/app.mjs"></script>
+</body>
+</html>
